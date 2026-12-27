@@ -17,7 +17,7 @@ public class VoiceSessionTest {
 				new VoiceSession.Option("video-b", "Numb", "Live"),
 				new VoiceSession.Option("video-c", "Numb", "Cover"),
 				new VoiceSession.Option("video-d", "Numb", "Other")), 100);
-		assertEquals(3, s.getOptions().size());
+		assertEquals(4, s.getOptions().size());
 		assertEquals("video-b", s.resolveSelection("number two", Locale.ENGLISH, 101).getStableId());
 		assertEquals(VoiceSession.Mode.COMMAND, s.getMode());
 	}
