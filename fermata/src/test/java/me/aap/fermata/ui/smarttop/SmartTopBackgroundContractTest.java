@@ -122,7 +122,7 @@ public class SmartTopBackgroundContractTest {
 		assertTrue(binder.contains("R.color.dashboard_smart_recent_icon_tint"));
 		assertTrue(binder.contains("view.setCompoundDrawableTintList(null)"));
 		String tint = resource("color/dashboard_smart_recent_icon_tint.xml");
-		assertTrue(tint.contains("android:color=\"#76DFC5\""));
+		assertTrue(tint.contains("android:color=\"#2EE6E0\""));
 		assertFalse(tint.contains("state_activated"));
 	}
 
