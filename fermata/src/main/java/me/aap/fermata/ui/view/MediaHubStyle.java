@@ -25,7 +25,7 @@ public final class MediaHubStyle {
 	public static int destinationAccent(int destination) {
 		if (destination == R.id.folders_fragment) return 0xFFFFC14D;
 		if (destination == R.id.favorites_fragment) return 0xFFFF4165;
-		if (destination == R.id.recent_fragment) return 0xFF76DFC5;
+		if (destination == R.id.recent_fragment) return 0xFF2EE6E0;
 		if (destination == R.id.playlists_fragment) return 0xFF9A83FF;
 		if (destination == R.id.dashboard_mirror_action) return 0xFFC084FC;
 		AddonInfo info = AddonManager.get().getAddonInfo(destination);
@@ -38,7 +38,7 @@ public final class MediaHubStyle {
 			if (info.hasCapability(AddonCapability.WEB)) return 0xFF55B9FF;
 			if (info.hasCapability(AddonCapability.STREMIO)) return 0xFFAA83FF;
 		}
-		return 0xFF76DFC5;
+		return 0xFF2EE6E0;
 	}
 
 	public static int routeAccent(MainActivityDelegate activity) {

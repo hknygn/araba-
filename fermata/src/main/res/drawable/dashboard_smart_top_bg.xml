@@ -11,13 +11,13 @@
         <layer-list>
             <item>
                 <shape android:shape="rectangle">
-                    <gradient android:angle="0" android:startColor="#F2142023" android:endColor="#EB10191C" />
+                    <gradient android:angle="0" android:startColor="#F211213D" android:endColor="#EB0C1830" />
                     <corners android:radius="48dp" />
                 </shape>
             </item>
             <item>
                 <shape android:shape="rectangle">
-                    <gradient android:angle="315" android:startColor="#2A76DFC5" android:endColor="#0076DFC5" />
+                    <gradient android:angle="315" android:startColor="#2A2EE6E0" android:endColor="#002EE6E0" />
                     <corners android:radius="48dp" />
                 </shape>
             </item>
