@@ -15,10 +15,10 @@ public final class VoiceIntentParser {
 	private static final Map<String, String> ADDON_ALIASES = new LinkedHashMap<>();
 
 	static {
-		alias("youtube", "youtube", "you tube", "yt", "youtube’da", "youtube\'da");
-		alias("tv", "tv", "television", "tivi", "truyền hình", "truyen hinh",
+		alias("youtube", "youtube", "you tube", "yt", "youtube’da", "youtube\'da", "youtube'u", "youtube’u");
+		alias("tv", "tv", "television", "tivi", "televizyonu", "tv'yi", "tv’yi", "truyền hình", "truyen hinh",
 				"xtream", "xtreme", "iptv", "televizyon");
-		alias("radio", "radio", "đài", "dai", "radyo");
+		alias("radio", "radio", "đài", "dai", "radyo", "radyoyu");
 		alias("stremio", "stremio");
 		alias("podcast", "podcast", "podcasts");
 		alias("audiobook", "audiobook", "audiobooks", "sách nói", "sach noi", "sesli kitap");
@@ -38,20 +38,30 @@ public final class VoiceIntentParser {
 		String text = normalize((phrase != null && locale != null && "tr".equals(locale.getLanguage())) ?
 				phrase.toLowerCase(locale) : phrase);
 		if (text.isEmpty()) return null;
+		if (locale != null && "tr".equals(locale.getLanguage())) text = politeTurkish(text);
+
+		if (isAny(text, "sesi aç", "sesi yükselt", "sesi artır", "sesi arttır", "daha yüksek"))
+			return VoiceIntent.playback(VoiceIntent.PlaybackAction.VOLUME_UP);
+		if (isAny(text, "sesi kıs", "sesi azalt", "sesi alçalt", "daha kısık"))
+			return VoiceIntent.playback(VoiceIntent.PlaybackAction.VOLUME_DOWN);
+		if (isAny(text, "yansıtmayı başlat", "yansıtmayı aç", "ekranı yansıt", "telefonu yansıt"))
+			return VoiceIntent.playback(VoiceIntent.PlaybackAction.MIRROR_START);
+		if (isAny(text, "yansıtmayı bitir", "yansıtmayı durdur", "yansıtmayı kapat"))
+			return VoiceIntent.playback(VoiceIntent.PlaybackAction.MIRROR_STOP);
 
 		if (isAny(text, "play", "phát", "phat", "resume", "tiếp tục", "tiep tuc", "oynat", "başlat", "devam et"))
 			return VoiceIntent.playback(VoiceIntent.PlaybackAction.PLAY);
 		if (isAny(text, "pause", "tạm dừng", "tam dung", "duraklat"))
 			return VoiceIntent.playback(VoiceIntent.PlaybackAction.PAUSE);
-		if (isAny(text, "stop", "dừng", "dung", "durdur"))
+		if (isAny(text, "stop", "dừng", "dung", "durdur", "müziği durdur", "radyoyu kapat", "sus"))
 			return VoiceIntent.playback(VoiceIntent.PlaybackAction.STOP);
 		if (isAny(text, "next", "next track", "next item", "bài tiếp theo", "bai tiep theo",
-				"kênh tiếp theo", "kenh tiep theo", "tập tiếp theo", "tap tiep theo", "sonraki", "sonraki kanal", "sonraki bölüm", "sonraki parça"))
+				"kênh tiếp theo", "kenh tiep theo", "tập tiếp theo", "tap tiep theo", "sonraki", "sonraki kanal", "sonraki bölüm", "sonraki parça", "sıradaki", "bir sonraki", "sonrakine geç", "kanalı değiştir"))
 			return VoiceIntent.playback(VoiceIntent.PlaybackAction.NEXT);
 		if (isAny(text, "previous", "previous track", "previous item", "bài trước",
-				"bai truoc", "kênh trước", "kenh truoc", "tập trước", "tap truoc", "önceki", "önceki kanal", "önceki bölüm", "önceki parça"))
+				"bai truoc", "kênh trước", "kenh truoc", "tập trước", "tap truoc", "önceki", "önceki kanal", "önceki bölüm", "önceki parça", "bir önceki", "öncekine dön"))
 			return VoiceIntent.playback(VoiceIntent.PlaybackAction.PREVIOUS);
-		if (isAny(text, "go back", "quay lại", "quay lai", "geri", "geri dön"))
+		if (isAny(text, "go back", "quay lại", "quay lai", "geri", "geri dön", "geri git"))
 			return VoiceIntent.playback(VoiceIntent.PlaybackAction.BACK);
 		if (isAny(text, "what is playing", "now playing", "đang phát gì", "dang phat gi", "ne çalıyor", "şu an oynatılan"))
 			return VoiceIntent.playback(VoiceIntent.PlaybackAction.OPEN_CURRENT);
@@ -116,7 +126,22 @@ public final class VoiceIntentParser {
 		if (isAny(text, "3", "three", "third", "number three", "result three", "số ba",
 				"so ba", "kết quả ba", "ket qua ba", "üç", "üçüncü", "üçüncü sonuç"))
 			return 2;
+		if (isAny(text, "4", "dört", "dördüncü")) return 3;
+		if (isAny(text, "5", "beş", "beşinci")) return 4;
+		if (isAny(text, "6", "altı", "altıncı")) return 5;
+		if (isAny(text, "7", "yedi", "yedinci")) return 6;
+		if (isAny(text, "8", "sekiz", "sekizinci")) return 7;
+		if (isAny(text, "9", "dokuz", "dokuzuncu")) return 8;
+		if (isAny(text, "10", "on", "onuncu")) return 9;
 		return -1;
+	}
+
+	/** Drops "lütfen" and turns polite requests into the plain imperative. */
+	private static String politeTurkish(String text) {
+		return text.replaceAll("(^lütfen | lütfen$)", "")
+				.replaceAll(" (açar mısın|açabilir misin)$", " aç")
+				.replaceAll(" (kısar mısın|kısabilir misin)$", " kıs")
+				.replaceAll(" (durdurur musun|durdurabilir misin)$", " durdur");
 	}
 
 	private static VoiceIntent.SearchAction parseSearchAction(String text) {

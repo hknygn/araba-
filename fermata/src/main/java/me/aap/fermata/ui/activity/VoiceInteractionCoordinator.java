@@ -85,11 +85,11 @@ final class VoiceInteractionCoordinator {
 	}
 
 	void beginSelection(long requestId, List<PlayableItem> items) {
-		List<VoiceSession.Option> options = new ArrayList<>(Math.min(3, items.size()));
+		List<VoiceSession.Option> options = new ArrayList<>(Math.min(10, items.size()));
 		for (PlayableItem item : items) {
 			if (item == null) continue;
 			options.add(new VoiceSession.Option(item.getId(), item.getName(), null));
-			if (options.size() == 3) break;
+			if (options.size() == 10) break;
 		}
 		beginSelectionOptions(requestId, options);
 	}

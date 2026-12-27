@@ -71,7 +71,7 @@ public final class VoiceSession {
 			clear(Mode.COMMAND);
 			return;
 		}
-		int size = Math.min(3, candidates.size());
+		int size = Math.min(10, candidates.size());
 		options = Collections.unmodifiableList(new ArrayList<>(candidates.subList(0, size)));
 		mode = Mode.SELECTION;
 		selectionExpiresAt = now + SELECTION_TIMEOUT_MS;

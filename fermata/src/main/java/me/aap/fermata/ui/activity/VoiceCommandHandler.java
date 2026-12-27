@@ -1,5 +1,8 @@
 package me.aap.fermata.ui.activity;
 
+import android.media.AudioManager;
+import me.aap.fermata.ui.fragment.DemTvActions;
+import me.aap.fermata.auto.AutomotiveNavigationController;
 import static me.aap.fermata.media.pref.PlaybackControlPrefs.TIME_UNIT_SECOND;
 import static me.aap.fermata.ui.activity.MainActivityPrefs.VOICE_CONTROL_SUBST;
 import static me.aap.fermata.ui.activity.VoiceCommand.ACTION_CHAT;
@@ -326,6 +329,11 @@ class VoiceCommandHandler {
 				case PREVIOUS -> activity.getMediaSessionCallback().onSkipToPrevious();
 				case BACK -> activity.onBackPressed();
 				case OPEN_CURRENT -> activity.goToCurrent();
+				case VOLUME_UP -> adjustVolume(AudioManager.ADJUST_RAISE);
+				case VOLUME_DOWN -> adjustVolume(AudioManager.ADJUST_LOWER);
+				case MIRROR_START -> DemTvActions.mirror(activity);
+				case MIRROR_STOP ->
+						AutomotiveNavigationController.get().open(R.id.dashboard_fragment).main();
 				case PLAY_FAVORITES -> {
 					activity.showFragment(R.id.favorites_fragment);
 					playFavorites(0);
@@ -383,6 +391,11 @@ class VoiceCommandHandler {
 		return VoiceCommandOutcome.pending(action == VoiceIntent.SearchAction.PLAY ?
 				VoiceCommandOutcome.PlaybackEffect.REPLACE_PENDING :
 				VoiceCommandOutcome.PlaybackEffect.PRESERVE);
+	}
+
+	private void adjustVolume(int direction) {
+		AudioManager am = (AudioManager) activity.getContext().getSystemService(Context.AUDIO_SERVICE);
+		if (am != null) am.adjustStreamVolume(AudioManager.STREAM_MUSIC, direction, AudioManager.FLAG_SHOW_UI);
 	}
 
 	private void searchInFragment(@IdRes int id, VoiceCommand cmd, long deadline) {

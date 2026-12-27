@@ -10,9 +10,9 @@ import me.aap.utils.pref.PreferenceStore;
 import me.aap.utils.ui.UiUtils;
 
 /** Home actions use the existing host bridge and the documented ScreenOnAuto public API. */
-final class DemTvActions {
+public final class DemTvActions {
     static final String WINDASIST_URL = "https://windasist.com";
-    static final String HOME_URL = "https://demtv.demiralayboncuk-092.workers.dev/";
+    static final String HOME_URL = "https://pistnotu.com/";
     static final String SCREEN_ON_AUTO_PACKAGE = "idv.lzn.screenonauto";
     private DemTvActions() { }
 
@@ -92,7 +92,7 @@ final class DemTvActions {
                 });
     }
 
-    static void mirror(MainActivityDelegate activity) {
+    public static void mirror(MainActivityDelegate activity) {
         AutomotiveNavigationController.get().open(R.id.dashboard_mirror_action).main()
                 .onCompletion((result, error) -> {
                     if (result == AutomotiveNavigationController.OpenResult.OPENED) return;
