@@ -167,7 +167,7 @@ class VoiceCommandHandler {
 			return true;
 		}
 
-		if (navigate(cmd)) {
+		if (openMaps(cmd)) {
 			recordCommand("navigation");
 			return true;
 		}
@@ -400,24 +400,20 @@ class VoiceCommandHandler {
 				VoiceCommandOutcome.PlaybackEffect.PRESERVE);
 	}
 
-	private static final java.util.regex.Pattern NAVIGATION = java.util.regex.Pattern.compile(
-			"^(.+?) (?:için )?(?:yol tarifi(?: aç| ver| başlat)?|götür|navigasyonu? (?:aç|başlat))$");
-
-	private boolean navigate(String cmd) {
+	private boolean openMaps(String cmd) {
 		if (!lang.startsWith("tr")) return false;
-		Matcher m = NAVIGATION.matcher(cmd.trim().toLowerCase(Locale.forLanguageTag("tr-TR")));
-		if (!m.matches()) return false;
-		String place = m.group(1).replaceFirst("^beni ", "").replaceFirst("['’]y?[ae]$", "");
+		String text = cmd.trim().toLowerCase(Locale.forLanguageTag("tr-TR"));
+		if (!text.matches("(harita(yı| ekranı| ekranını)?|navigasyon(u)?)( aç| göster| seç)?")) return false;
+		android.content.Intent maps = android.content.Intent.makeMainSelectorActivity(
+				android.content.Intent.ACTION_MAIN, android.content.Intent.CATEGORY_APP_MAPS)
+				.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
 		try {
-			activity.getContext().startActivity(new android.content.Intent(
-					android.content.Intent.ACTION_VIEW, android.net.Uri.parse(
-					"google.navigation:q=" + android.net.Uri.encode(place)))
-					.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+			activity.getContext().startActivity(maps);
 		} catch (android.content.ActivityNotFoundException ex) {
 			VoiceReply.say(activity.getContext(), "Harita uygulaması bulunamadı");
 			return true;
 		}
-		VoiceReply.say(activity.getContext(), "Yol tarifi açılıyor");
+		VoiceReply.say(activity.getContext(), "Harita açılıyor");
 		return true;
 	}
 
