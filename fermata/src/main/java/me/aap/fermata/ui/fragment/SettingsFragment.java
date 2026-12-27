@@ -339,6 +339,7 @@ public class SettingsFragment extends MainActivityFragment
 		audioEffectsDraft = new AudioEffectsDraft(audioEffectsProfiles);
 		PlaybackPrefsBuilder.add(a, playback, mediaPrefs, audioEffectsProfiles, audioEffectsDraft);
 		MediaEnginePrefsBuilder.add(a, playback, mediaPrefs, isCar);
+		VoicePrefsBuilder.add(a, set);
 
 
 

@@ -474,8 +474,16 @@ public class MainActivityDelegate extends ActivityDelegate
 		if (getActiveFragment() instanceof DashboardFragment dashboard) dashboard.reload();
 	}
 
+	private final me.aap.fermata.ui.view.FireScreen fireScreen =
+			new me.aap.fermata.ui.view.FireScreen(() -> body, () -> {
+				if (isVideoMode()) return false;
+				ActivityFragment f = getActiveFragment();
+				return (f instanceof DashboardFragment) || (f instanceof me.aap.fermata.ui.fragment.MediaLibFragment);
+			});
+
 	@Override
 	public void onActivityResume() {
+		fireScreen.start();
 		hostResumed = true;
 		getMediaSessionCallback().getHardwareInputRouter().onHostResumed(this);
 		super.onActivityResume();
@@ -495,6 +503,7 @@ public class MainActivityDelegate extends ActivityDelegate
 
 	@Override
 	public void onActivityPause() {
+		fireScreen.stop();
 		hostResumed = false;
 		getMediaSessionCallback().getHardwareInputRouter().onHostPaused(this);
 		voiceInteraction.onHostPaused();
@@ -597,6 +606,7 @@ public class MainActivityDelegate extends ActivityDelegate
 
 	@Override
 	public boolean interceptTouchEvent(MotionEvent e, Function<MotionEvent, Boolean> view) {
+		if (fireScreen.onTouch(e)) return true;
 		if (AUTO && (e.getAction() == MotionEvent.ACTION_DOWN)) {
 			FermataActivity a = getAppActivity();
 
