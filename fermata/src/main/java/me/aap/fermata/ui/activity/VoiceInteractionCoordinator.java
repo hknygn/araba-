@@ -47,6 +47,12 @@ final class VoiceInteractionCoordinator {
 	private me.aap.utils.function.Cancellable transactionTimeout =
 			me.aap.utils.function.Cancellable.CANCELED;
 
+	/** Addon opened by the last command, waiting for the station or channel name. */
+	@Nullable
+	private String followUpAddon;
+	private me.aap.utils.function.Cancellable followUp =
+			me.aap.utils.function.Cancellable.CANCELED;
+
 	VoiceInteractionCoordinator(MainActivityDelegate activity) {
 		this.activity = activity;
 	}
@@ -62,6 +68,7 @@ final class VoiceInteractionCoordinator {
 	}
 
 	void startGlobalVoiceControl() {
+		cancelFollowUp();
 		if (!transaction.isClarifying()) beginTransaction();
 		voiceSearch(null, true, transaction.getGeneration());
 	}
@@ -196,6 +203,7 @@ final class VoiceInteractionCoordinator {
 	}
 
 	void onHostPaused() {
+		cancelFollowUp();
 		if (speechListener != null) speechListener.destroy();
 		transaction.cancel();
 		transactionTimeout.cancel();
@@ -203,6 +211,7 @@ final class VoiceInteractionCoordinator {
 	}
 
 	void close() {
+		cancelFollowUp();
 		if (speechListener != null) speechListener.destroy();
 		voiceSession.clear();
 		transaction.cancel();
@@ -275,9 +284,27 @@ final class VoiceInteractionCoordinator {
 			} else if (!global && activity.getAppActivity().isInputActive()) {
 				activity.getAppActivity().setTextInput(results.get(0));
 			} else {
-				VoiceIntent intent = VoiceIntentParser.parse(results.get(0),
-						Locale.forLanguageTag(activity.getPrefs().getVoiceControlLang(activity)));
-				VoiceCommandOutcome outcome = getCommandHandler().handleWithOutcome(results, requestId);
+				Locale lang = Locale.forLanguageTag(activity.getPrefs().getVoiceControlLang(activity));
+				List<String> spoken = results;
+				String addon = followUpAddon;
+				followUpAddon = null;
+				if (addon != null) spoken = List.of(asAddonSearch(addon, results.get(0), lang));
+				VoiceIntent intent = VoiceIntentParser.parse(spoken.get(0), lang);
+				VoiceCommandOutcome outcome = getCommandHandler().handleWithOutcome(spoken, requestId);
+				if (global && (intent != null) && (intent.getKind() == VoiceIntent.Kind.OPEN_ADDON) &&
+						outcome.isHandled()) {
+					String opened = intent.getAddon();
+					boolean named = "radio".equals(opened) || "tv".equals(opened);
+					VoiceReply.say(activity.getContext(), "radio".equals(opened) ? "Hangi radyo?" :
+							"tv".equals(opened) ? "Hangi kanal?" : "Açılıyor");
+					if (named) listenAgain(opened);
+				} else if (global && "dur".equals(spoken.get(0).trim()
+						.toLowerCase(Locale.forLanguageTag("tr-TR"))) && outcome.isHandled()) {
+					VoiceReply.say(activity.getContext(), "Durdurdum. Ne açayım?");
+					listenAgain(null);
+				} else if (global && !outcome.isHandled()) {
+					VoiceReply.say(activity.getContext(), "Anlayamadım");
+				}
 				VoiceRecognitionSession current = speechListener;
 				if (current != null) current.applyCommandOutcome(outcome);
 				if (requestId != 0L) {
@@ -295,6 +322,33 @@ final class VoiceInteractionCoordinator {
 		}).onCompletion((result, fail) -> {
 			if (textInput) voiceSession.beginCommand();
 		});
+	}
+
+	private void listenAgain(@Nullable String addon) {
+		followUp.cancel();
+		// Wait for the spoken reply to end and the previous listening dialog to close
+		followUp = activity.postDelayed(() -> {
+			startGlobalVoiceControl();
+			followUpAddon = addon;
+		}, 2_200L);
+	}
+
+	private void cancelFollowUp() {
+		followUp.cancel();
+		followUpAddon = null;
+	}
+
+	/** Treats a bare name as "play this in the addon that has just been opened". */
+	private static String asAddonSearch(String addon, String phrase, Locale lang) {
+		VoiceIntent intent = VoiceIntentParser.parse(phrase, lang);
+		String name = phrase;
+		if (intent != null) {
+			if ((intent.getKind() != VoiceIntent.Kind.ADDON_SEARCH) || (intent.getAddon() != null)) {
+				return phrase;
+			}
+			name = intent.getQuery();
+		}
+		return ("radio".equals(addon) ? "radyo " : "tv ") + name + " oynat";
 	}
 
 	private FutureSupplier<List<String>> startSpeechRecognizer(@Nullable String locale,

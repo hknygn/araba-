@@ -167,6 +167,11 @@ class VoiceCommandHandler {
 			return true;
 		}
 
+		if (navigate(cmd)) {
+			recordCommand("navigation");
+			return true;
+		}
+
 		AddonManager amgr = AddonManager.get();
 		VoiceIntent parsed = VoiceIntentParser.parse(cmd, Locale.forLanguageTag(lang));
 		VoiceCommandOutcome parsedOutcome = (parsed == null) ? VoiceCommandOutcome.unhandled() :
@@ -353,7 +358,9 @@ class VoiceCommandHandler {
 			if ((info == null) || !activity.showFragmentWhenReady(info.addonId)) {
 				return VoiceCommandOutcome.unhandled();
 			}
-			return VoiceCommandOutcome.completed(VoiceCommandOutcome.PlaybackEffect.PRESERVE);
+			// Moving to another section ends what was playing in the previous one
+			activity.getMediaSessionCallback().onStop();
+			return VoiceCommandOutcome.completed(VoiceCommandOutcome.PlaybackEffect.KEEP_PAUSED);
 		}
 
 		String query = intent.getQuery();
@@ -391,6 +398,27 @@ class VoiceCommandHandler {
 		return VoiceCommandOutcome.pending(action == VoiceIntent.SearchAction.PLAY ?
 				VoiceCommandOutcome.PlaybackEffect.REPLACE_PENDING :
 				VoiceCommandOutcome.PlaybackEffect.PRESERVE);
+	}
+
+	private static final java.util.regex.Pattern NAVIGATION = java.util.regex.Pattern.compile(
+			"^(.+?) (?:için )?(?:yol tarifi(?: aç| ver| başlat)?|götür|navigasyonu? (?:aç|başlat))$");
+
+	private boolean navigate(String cmd) {
+		if (!lang.startsWith("tr")) return false;
+		Matcher m = NAVIGATION.matcher(cmd.trim().toLowerCase(Locale.forLanguageTag("tr-TR")));
+		if (!m.matches()) return false;
+		String place = m.group(1).replaceFirst("^beni ", "").replaceFirst("['’]y?[ae]$", "");
+		try {
+			activity.getContext().startActivity(new android.content.Intent(
+					android.content.Intent.ACTION_VIEW, android.net.Uri.parse(
+					"google.navigation:q=" + android.net.Uri.encode(place)))
+					.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+		} catch (android.content.ActivityNotFoundException ex) {
+			VoiceReply.say(activity.getContext(), "Harita uygulaması bulunamadı");
+			return true;
+		}
+		VoiceReply.say(activity.getContext(), "Yol tarifi açılıyor");
+		return true;
 	}
 
 	private void adjustVolume(int direction) {

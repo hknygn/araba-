@@ -53,7 +53,7 @@ public final class VoiceIntentParser {
 			return VoiceIntent.playback(VoiceIntent.PlaybackAction.PLAY);
 		if (isAny(text, "pause", "tạm dừng", "tam dung", "duraklat"))
 			return VoiceIntent.playback(VoiceIntent.PlaybackAction.PAUSE);
-		if (isAny(text, "stop", "dừng", "dung", "durdur", "müziği durdur", "radyoyu kapat", "sus"))
+		if (isAny(text, "stop", "dừng", "dung", "dur", "durdur", "müziği durdur", "radyoyu kapat", "sus"))
 			return VoiceIntent.playback(VoiceIntent.PlaybackAction.STOP);
 		if (isAny(text, "next", "next track", "next item", "bài tiếp theo", "bai tiep theo",
 				"kênh tiếp theo", "kenh tiep theo", "tập tiếp theo", "tap tiep theo", "sonraki", "sonraki kanal", "sonraki bölüm", "sonraki parça", "sıradaki", "bir sonraki", "sonrakine geç", "kanalı değiştir"))
