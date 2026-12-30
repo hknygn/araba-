@@ -1,14 +1,18 @@
 package me.aap.fermata.engine.vlc;
 
+import android.app.Activity;
 import android.content.Context;
-import android.content.Intent;
+import android.content.ContextWrapper;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.net.Uri;
+import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -27,6 +31,7 @@ import java.util.ArrayList;
 public class CameraView extends FrameLayout {
 	private final VLCVideoLayout video;
 	private final TextView status;
+	private LinearLayout form;
 	private LibVLC vlc;
 	private MediaPlayer player;
 
@@ -46,7 +51,7 @@ public class CameraView extends FrameLayout {
 		LinearLayout bar = new LinearLayout(ctx);
 		bar.addView(button("Kapat", v -> close()));
 		bar.addView(button("Yeniden dene", v -> play()));
-		bar.addView(button("Ayar (telefonda)", v -> settings()));
+		bar.addView(button("Ayar", v -> settings()));
 		addView(bar, new LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
 	}
 
@@ -75,15 +80,78 @@ public class CameraView extends FrameLayout {
 		if (getParent() instanceof ViewGroup g) g.removeView(this);
 	}
 
+	/** The form is part of this picture, so no other screen has to be opened for it. */
 	private void settings() {
+		if (!onPhone()) {
+			status.setText("Şifre araç ekranından yazılamaz. Telefonda Yol'u açıp " +
+					"Kameralar, İş kamerası, Ayar yolunu izle.");
+			return;
+		}
+		if (form != null) return;
+		stop();
+		status.setText("");
 		Context ctx = getContext();
-		ctx.startActivity(new Intent().setClassName(ctx.getPackageName(),
-				CameraActivity.class.getName()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+		SharedPreferences prefs =
+				ctx.getSharedPreferences(CameraActivity.PREFS, Context.MODE_PRIVATE);
+		EditText ip = field("Kamera IP adresi", InputType.TYPE_TEXT_VARIATION_URI,
+				prefs.getString(CameraActivity.IP, "192.168.1.100"));
+		EditText password = field("RTSP şifresi", InputType.TYPE_TEXT_VARIATION_PASSWORD,
+				prefs.getString(CameraActivity.PASSWORD, ""));
+
+		form = new LinearLayout(ctx);
+		form.setOrientation(LinearLayout.VERTICAL);
+		form.setBackgroundColor(Color.BLACK);
+		form.setClickable(true);
+		form.setPadding(48, 144, 48, 48);
+		form.addView(ip);
+		form.addView(password);
+		form.addView(button("Kaydet", v -> {
+			prefs.edit().putString(CameraActivity.IP, ip.getText().toString().trim())
+					.putString(CameraActivity.PASSWORD, password.getText().toString()).apply();
+			closeForm();
+			play();
+		}));
+		form.addView(button("Vazgeç", v -> {
+			closeForm();
+			play();
+		}));
+		addView(form, new LayoutParams(-1, -1));
+	}
+
+	private EditText field(String hint, int variation, String value) {
+		EditText e = new EditText(getContext());
+		e.setHint(hint);
+		e.setHintTextColor(Color.GRAY);
+		e.setTextColor(Color.WHITE);
+		e.setSingleLine(true);
+		e.setInputType(InputType.TYPE_CLASS_TEXT | variation);
+		e.setText(value);
+		return e;
+	}
+
+	private void closeForm() {
+		if (form == null) return;
+		InputMethodManager keyboard =
+				(InputMethodManager) getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
+		if (keyboard != null) keyboard.hideSoftInputFromWindow(getWindowToken(), 0);
+		removeView(form);
+		form = null;
+	}
+
+	/** The car screen is not an Android activity and has no keyboard to type with. */
+	private boolean onPhone() {
+		Context ctx = getContext();
+		while (ctx instanceof ContextWrapper wrapper) {
+			if (ctx instanceof Activity) return true;
+			ctx = wrapper.getBaseContext();
+		}
+		return false;
 	}
 
 	private void play() {
 		if (!isAttachedToWindow() || (getWindowVisibility() != VISIBLE)) return;
 		stop();
+		if (form != null) return;
 		SharedPreferences prefs =
 				getContext().getSharedPreferences(CameraActivity.PREFS, Context.MODE_PRIVATE);
 		String ip = prefs.getString(CameraActivity.IP, "");
