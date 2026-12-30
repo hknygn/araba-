@@ -134,7 +134,7 @@ public class ProjectionActivity extends ActivityBase {
 	private static final class Api34 {
 		private static Intent createScreenCaptureIntent(MediaProjectionManager manager) {
 			return manager.createScreenCaptureIntent(
-					MediaProjectionConfig.createConfigForDefaultDisplay());
+					MediaProjectionConfig.createConfigForUserChoice());
 		}
 	}
 

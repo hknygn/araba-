@@ -1,0 +1,132 @@
+package me.aap.fermata.engine.vlc;
+
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.graphics.Color;
+import android.net.Uri;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import org.videolan.libvlc.LibVLC;
+import org.videolan.libvlc.Media;
+import org.videolan.libvlc.MediaPlayer;
+import org.videolan.libvlc.util.VLCVideoLayout;
+
+import java.util.ArrayList;
+
+/**
+ * The camera picture inside the app's own screen, on the phone or on the car display.
+ * The address and password are the ones saved by {@link CameraActivity}.
+ */
+public class CameraView extends FrameLayout {
+	private final VLCVideoLayout video;
+	private final TextView status;
+	private LibVLC vlc;
+	private MediaPlayer player;
+
+	public CameraView(Context ctx) {
+		super(ctx);
+		setBackgroundColor(Color.BLACK);
+		setClickable(true);
+		video = new VLCVideoLayout(ctx);
+		addView(video, new LayoutParams(-1, -1));
+		status = new TextView(ctx);
+		status.setTextColor(Color.WHITE);
+		status.setTextSize(18);
+		status.setGravity(Gravity.CENTER);
+		status.setPadding(48, 48, 48, 48);
+		addView(status, new LayoutParams(-1, -2, Gravity.CENTER));
+
+		LinearLayout bar = new LinearLayout(ctx);
+		bar.addView(button("Kapat", v -> close()));
+		bar.addView(button("Yeniden dene", v -> play()));
+		bar.addView(button("Ayar (telefonda)", v -> settings()));
+		addView(bar, new LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
+	}
+
+	@Override
+	protected void onWindowVisibilityChanged(int visibility) {
+		super.onWindowVisibilityChanged(visibility);
+		if (visibility == VISIBLE) post(this::play);
+		else stop();
+	}
+
+	@Override
+	protected void onDetachedFromWindow() {
+		stop();
+		super.onDetachedFromWindow();
+	}
+
+	private Button button(String text, OnClickListener listener) {
+		Button b = new Button(getContext());
+		b.setText(text);
+		b.setOnClickListener(listener);
+		return b;
+	}
+
+	private void close() {
+		stop();
+		if (getParent() instanceof ViewGroup g) g.removeView(this);
+	}
+
+	private void settings() {
+		Context ctx = getContext();
+		ctx.startActivity(new Intent().setClassName(ctx.getPackageName(),
+				CameraActivity.class.getName()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+	}
+
+	private void play() {
+		if (!isAttachedToWindow() || (getWindowVisibility() != VISIBLE)) return;
+		stop();
+		SharedPreferences prefs =
+				getContext().getSharedPreferences(CameraActivity.PREFS, Context.MODE_PRIVATE);
+		String ip = prefs.getString(CameraActivity.IP, "");
+		String password = prefs.getString(CameraActivity.PASSWORD, null);
+		if (ip.isEmpty() || (password == null)) {
+			status.setText("Kamera henüz ayarlanmadı. \"Ayar\" düğmesine dokunup telefonda gir, " +
+					"sonra \"Yeniden dene\".");
+			return;
+		}
+		status.setText("Kameraya bağlanılıyor…");
+
+		ArrayList<String> options = new ArrayList<>();
+		options.add("--network-caching=300");
+		vlc = new LibVLC(getContext(), options);
+		player = new MediaPlayer(vlc);
+		player.setEventListener(event -> {
+			if (event.type == MediaPlayer.Event.Vout) {
+				if (event.getVoutCount() > 0) status.setText("");
+			} else if ((event.type == MediaPlayer.Event.EncounteredError) ||
+					(event.type == MediaPlayer.Event.EndReached)) {
+				status.setText("Kameraya bağlanılamadı. İş yeri Wi-Fi'ında olduğunu ve " +
+						"şifreyi kontrol et.");
+			}
+		});
+		player.attachViews(video, null, false, false);
+		String url = "rtsp://admin:" + Uri.encode(password) + "@" + ip + ":554/onvif1";
+		Media media = new Media(vlc, Uri.parse(url));
+		player.setMedia(media);
+		media.release();
+		player.play();
+	}
+
+	private void stop() {
+		if (player != null) {
+			player.setEventListener(null);
+			player.stop();
+			player.detachViews();
+			player.release();
+			player = null;
+		}
+		if (vlc != null) {
+			vlc.release();
+			vlc = null;
+		}
+	}
+}

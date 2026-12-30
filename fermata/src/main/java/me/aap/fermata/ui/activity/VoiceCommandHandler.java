@@ -416,34 +416,18 @@ class VoiceCommandHandler {
 		String text = cmd.trim().toLowerCase(Locale.forLanguageTag("tr-TR"));
 		if (!text.matches("(araç|araba|yol) kamera(yı|sı|sını)?( aç| göster)?")) return false;
 		Context ctx = activity.getContext();
-		android.content.pm.PackageManager pm = ctx.getPackageManager();
-		android.content.Intent launcher = new android.content.Intent(android.content.Intent.ACTION_MAIN)
-				.addCategory(android.content.Intent.CATEGORY_LAUNCHER);
-		for (android.content.pm.ResolveInfo app : pm.queryIntentActivities(launcher, 0)) {
-			String name = app.activityInfo.packageName + ' ' + app.loadLabel(pm);
-			if (!name.toLowerCase(Locale.ROOT).contains("azdome")) continue;
-			ctx.startActivity(new android.content.Intent(launcher)
-					.setClassName(app.activityInfo.packageName, app.activityInfo.name)
-					.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
-			VoiceReply.say(ctx, "Araç kamerası açılıyor");
-			return true;
-		}
-		VoiceReply.say(ctx, "Azdome uygulaması bulunamadı");
+		VoiceReply.say(ctx, me.aap.fermata.ui.view.CameraOverlay.showCarCamera(activity) ?
+				"Araç kamerası açılıyor" : "Azdome uygulaması bulunamadı");
 		return true;
 	}
 
 	private boolean openCamera(String cmd) {
 		if (!lang.startsWith("tr")) return false;
 		String text = cmd.trim().toLowerCase(Locale.forLanguageTag("tr-TR"));
-		if (!text.matches("(dükkan )?kamera(yı|sı|sını)?( aç| göster)?")) return false;
+		if (!text.matches("(dükkan |iş |işyeri )?kamera(yı|sı|sını)?( aç| göster)?")) return false;
 		Context ctx = activity.getContext();
-		android.content.Intent camera = new android.content.Intent()
-				.setClassName(ctx.getPackageName(), "me.aap.fermata.engine.vlc.CameraActivity")
-				.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
 		activity.getMediaSessionCallback().onStop();
-		try {
-			ctx.startActivity(camera);
-		} catch (android.content.ActivityNotFoundException ex) {
+		if (!me.aap.fermata.ui.view.CameraOverlay.show(activity.getBody())) {
 			VoiceReply.say(ctx, "Kamera ekranı açılamadı");
 			return true;
 		}

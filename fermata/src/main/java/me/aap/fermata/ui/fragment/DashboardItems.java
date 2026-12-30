@@ -48,6 +48,7 @@ public final class DashboardItems {
     // Web shortcuts share the compact media shortcut grid.
     public static final String DEM_TV = "dem_tv";
     public static final String WINDASIST = "windasist";
+    public static final String CAMERAS = "cameras";
 
 	private DashboardItems() {
 	}
@@ -254,6 +255,7 @@ public final class DashboardItems {
             addMissingItem(names, MIRROR, null);
             addMissingItem(names, WINDASIST, null);
             addMissingItem(names, DEM_TV, WINDASIST);
+            addMissingItem(names, CAMERAS, null);
         }
 
 		for (AddonInfo ai : AddonManager.get().getAddonInfos()) {
@@ -345,7 +347,8 @@ public final class DashboardItems {
 																	boolean includeDisabled, boolean navigationLayout) {
 		if (DASHBOARD.equals(name)) return includeDashboard;
 		if (MENU.equals(name)) return includeMenu;
-		if (MIRROR.equals(name) || DEM_TV.equals(name) || WINDASIST.equals(name)) return !navigationLayout;
+		if (MIRROR.equals(name) || DEM_TV.equals(name) || WINDASIST.equals(name) ||
+				CAMERAS.equals(name)) return !navigationLayout;
 		if (FOLDERS.equals(name) || FAVORITES.equals(name) || RECENT.equals(name) ||
                 PLAYLISTS.equals(name)) return false;
 
@@ -378,6 +381,9 @@ public final class DashboardItems {
             case DEM_TV:
                 return new Item(name, R.id.dashboard_dem_tv_action, R.drawable.dem_mark,
                         "Yol", ctx.getString(R.string.dem_home_web), null);
+			case CAMERAS:
+				return new Item(name, R.id.dashboard_camera_action, R.drawable.yol_camera,
+						"Kameralar", "İş ve araç kamerası", null);
 			case MIRROR:
 				return new Item(name, R.id.dashboard_mirror_action, R.drawable.screen_mirroring,
 						ctx.getString(R.string.dashboard_mirror_title),

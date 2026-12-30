@@ -28,6 +28,7 @@ public final class MediaHubStyle {
 		if (destination == R.id.recent_fragment) return 0xFF2EE6E0;
 		if (destination == R.id.playlists_fragment) return 0xFF9A83FF;
 		if (destination == R.id.dashboard_mirror_action) return 0xFFC084FC;
+		if (destination == R.id.dashboard_camera_action) return 0xFF2EE6E0;
 		AddonInfo info = AddonManager.get().getAddonInfo(destination);
 		if (info != null) {
 			if (info.hasCapability(AddonCapability.TV)) return 0xFF55B9FF;

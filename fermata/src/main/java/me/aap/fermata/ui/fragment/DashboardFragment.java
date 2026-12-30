@@ -614,6 +614,10 @@ public class DashboardFragment extends MainActivityFragment
                             DemTvActions.WINDASIST_URL : DemTvActions.HOME_URL);
                     return;
                 }
+                if (card.targetId == R.id.dashboard_camera_action) {
+                    me.aap.fermata.ui.view.CameraOverlay.showMenu(a);
+                    return;
+                }
                 if (card.targetId == R.id.dashboard_mirror_action) {
                     DemTvActions.mirror(a);
 					return;

@@ -28,9 +28,9 @@ import java.util.ArrayList;
  * The address and password are typed on the phone and kept only in this app.
  */
 public class CameraActivity extends Activity {
-	private static final String PREFS = "yol_camera";
-	private static final String IP = "ip";
-	private static final String PASSWORD = "password";
+	static final String PREFS = "yol_camera";
+	static final String IP = "ip";
+	static final String PASSWORD = "password";
 	private VLCVideoLayout video;
 	private TextView status;
 	private LibVLC vlc;
@@ -113,7 +113,7 @@ public class CameraActivity extends Activity {
 		form.addView(ip);
 		form.addView(password);
 		dialog = new AlertDialog.Builder(this)
-				.setTitle("Dükkan kamerası")
+				.setTitle("İş kamerası")
 				.setView(form)
 				.setPositiveButton("Kaydet", (d, w) -> {
 					prefs().edit().putString(IP, ip.getText().toString().trim())
@@ -143,7 +143,7 @@ public class CameraActivity extends Activity {
 				if (event.getVoutCount() > 0) status.setText("");
 			} else if ((event.type == MediaPlayer.Event.EncounteredError) ||
 					(event.type == MediaPlayer.Event.EndReached)) {
-				status.setText("Kameraya bağlanılamadı. Dükkan Wi-Fi'ında olduğunu ve " +
+				status.setText("Kameraya bağlanılamadı. İş yeri Wi-Fi'ında olduğunu ve " +
 						"şifreyi kontrol et.");
 			}
 		});

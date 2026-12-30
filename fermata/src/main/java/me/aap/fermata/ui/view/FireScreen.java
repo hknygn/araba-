@@ -17,7 +17,7 @@ import java.util.function.Supplier;
 
 /** Matrix-style character rain shown over the screen after a period without touches. Any touch closes it. */
 public final class FireScreen {
-	private static final long IDLE_MS = 30_000;
+	private static final long IDLE_MS = 60_000;
 	private final Supplier<View> anchor;
 	private final BooleanSupplier allowed;
 	private long lastTouch;
@@ -79,7 +79,9 @@ public final class FireScreen {
 	}
 
 	private static boolean isMirroring(View v) {
-		if (v.getClass().getSimpleName().contains("Mirror")) return v.isShown();
+		String name = v.getClass().getSimpleName();
+		// Never cover a mirrored screen or a live camera picture.
+		if (name.contains("Mirror") || name.equals("CameraView")) return v.isShown();
 		if (!(v instanceof ViewGroup g)) return false;
 		for (int i = 0; i < g.getChildCount(); i++) {
 			if (isMirroring(g.getChildAt(i))) return true;
