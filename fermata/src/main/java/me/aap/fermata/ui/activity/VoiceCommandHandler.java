@@ -167,6 +167,11 @@ class VoiceCommandHandler {
 			return true;
 		}
 
+		if (openCamera(cmd)) {
+			recordCommand("navigation");
+			return true;
+		}
+
 		if (openMaps(cmd)) {
 			recordCommand("navigation");
 			return true;
@@ -398,6 +403,26 @@ class VoiceCommandHandler {
 		return VoiceCommandOutcome.pending(action == VoiceIntent.SearchAction.PLAY ?
 				VoiceCommandOutcome.PlaybackEffect.REPLACE_PENDING :
 				VoiceCommandOutcome.PlaybackEffect.PRESERVE);
+	}
+
+	private boolean openCamera(String cmd) {
+		if (!lang.startsWith("tr")) return false;
+		String text = cmd.trim().toLowerCase(Locale.forLanguageTag("tr-TR"));
+		if (!text.matches("(dükkan )?kamera(yı|sı|sını)?( aç| göster)?")) return false;
+		Context ctx = activity.getContext();
+		android.content.Intent camera = new android.content.Intent()
+				.setClassName(ctx.getPackageName(), "me.aap.fermata.engine.vlc.CameraActivity")
+				.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+		activity.getMediaSessionCallback().onStop();
+		try {
+			ctx.startActivity(camera);
+		} catch (android.content.ActivityNotFoundException ex) {
+			VoiceReply.say(ctx, "Kamera ekranı açılamadı");
+			return true;
+		}
+		lastOutcome = VoiceCommandOutcome.completed(VoiceCommandOutcome.PlaybackEffect.KEEP_PAUSED);
+		VoiceReply.say(ctx, "Kamera açılıyor");
+		return true;
 	}
 
 	private boolean openMaps(String cmd) {
