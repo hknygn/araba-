@@ -410,14 +410,14 @@ class VoiceCommandHandler {
 				VoiceCommandOutcome.PlaybackEffect.PRESERVE);
 	}
 
-	/** The car camera only serves its own app, so open that app. */
+	/** The car camera's live picture. */
 	private boolean openCarCamera(String cmd) {
 		if (!lang.startsWith("tr")) return false;
 		String text = cmd.trim().toLowerCase(Locale.forLanguageTag("tr-TR"));
 		if (!text.matches("(araç|araba|yol) kamera(yı|sı|sını)?( aç| göster)?")) return false;
 		Context ctx = activity.getContext();
 		VoiceReply.say(ctx, me.aap.fermata.ui.view.CameraOverlay.showCarCamera(activity) ?
-				"Araç kamerası açılıyor" : "Azdome uygulaması bulunamadı");
+				"Araç kamerası açılıyor" : "Kamera ekranı açılamadı");
 		return true;
 	}
 

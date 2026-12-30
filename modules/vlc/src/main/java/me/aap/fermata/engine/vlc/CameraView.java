@@ -10,6 +10,7 @@ import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowInsets;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.EditText;
@@ -31,6 +32,7 @@ import java.util.ArrayList;
 public class CameraView extends FrameLayout {
 	private final VLCVideoLayout video;
 	private final TextView status;
+	private final LinearLayout bar;
 	private LinearLayout form;
 	private LibVLC vlc;
 	private MediaPlayer player;
@@ -48,7 +50,7 @@ public class CameraView extends FrameLayout {
 		status.setPadding(48, 48, 48, 48);
 		addView(status, new LayoutParams(-1, -2, Gravity.CENTER));
 
-		LinearLayout bar = new LinearLayout(ctx);
+		bar = new LinearLayout(ctx);
 		bar.addView(button("Kapat", v -> close()));
 		bar.addView(button("Yeniden dene", v -> play()));
 		bar.addView(button("Ayar", v -> settings()));
@@ -60,6 +62,19 @@ public class CameraView extends FrameLayout {
 		super.onWindowVisibilityChanged(visibility);
 		if (visibility == VISIBLE) post(this::play);
 		else stop();
+	}
+
+	/** Keeps the buttons above the phone's back and home keys, which are drawn over this view. */
+	@Override
+	protected void onAttachedToWindow() {
+		super.onAttachedToWindow();
+		if (!onPhone()) return;
+		int min = Math.round(64 * getResources().getDisplayMetrics().density);
+		WindowInsets insets = getRootWindowInsets();
+		int bottom = (insets == null) ? 0 : insets.getSystemWindowInsetBottom();
+		LayoutParams lp = (LayoutParams) bar.getLayoutParams();
+		lp.bottomMargin = Math.max(min, bottom);
+		bar.setLayoutParams(lp);
 	}
 
 	@Override

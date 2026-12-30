@@ -81,7 +81,8 @@ public final class FireScreen {
 	private static boolean isMirroring(View v) {
 		String name = v.getClass().getSimpleName();
 		// Never cover a mirrored screen or a live camera picture.
-		if (name.contains("Mirror") || name.equals("CameraView")) return v.isShown();
+		if (name.contains("Mirror") || name.equals("CameraView") ||
+				name.equals("CarCameraView")) return v.isShown();
 		if (!(v instanceof ViewGroup g)) return false;
 		for (int i = 0; i < g.getChildCount(); i++) {
 			if (isMirroring(g.getChildAt(i))) return true;

@@ -21,6 +21,7 @@ import me.aap.utils.log.Log;
 /** The camera menu and the work camera picture, over the app's own screen. */
 public final class CameraOverlay {
 	private static final String TAG = "yol_camera";
+	private static final String CAR_TAG = "yol_car_camera";
 
 	private CameraOverlay() {
 	}
@@ -44,16 +45,32 @@ public final class CameraOverlay {
 			root.removeView(menu);
 			showCarCamera(activity);
 		});
+		add(menu, "Araç kamerası (AZDOME ile yansıtma)", v -> {
+			root.removeView(menu);
+			mirrorCarCamera(activity);
+		});
 		add(menu, "Kapat", v -> root.removeView(menu));
 		root.addView(menu, new ViewGroup.LayoutParams(
 				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 	}
 
+	/** Shows the car camera's own picture, received by the app. */
+	public static boolean showCarCamera(MainActivityDelegate activity) {
+		View anchor = activity.getBody();
+		if (!(anchor.getRootView() instanceof ViewGroup root)) return false;
+		if (root.findViewWithTag(CAR_TAG) != null) return true;
+		View camera = new CarCameraView(anchor.getContext());
+		camera.setTag(CAR_TAG);
+		root.addView(camera, new ViewGroup.LayoutParams(
+				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+		return true;
+	}
+
 	/**
-	 * On the car screen the car camera is its app shared through screen mirroring: the phone asks
+	 * The other way to see the car camera is its app shared through screen mirroring: the phone asks
 	 * what to share, and picking only the camera app keeps the rest of the phone private.
 	 */
-	public static boolean showCarCamera(MainActivityDelegate activity) {
+	public static boolean mirrorCarCamera(MainActivityDelegate activity) {
 		if (!activity.isCarActivity()) return openCarCamera(activity.getContext());
 		Toast.makeText(activity.getContext(), "Telefonda \"Tek uygulama\" ve AZDOME'u seçin",
 				Toast.LENGTH_LONG).show();
