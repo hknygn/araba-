@@ -18,18 +18,15 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Receives a Motion JPEG picture from a car camera over RTSP and hands out whole JPEG images.
- * Plain Java, so it can be run outside Android.
+ * Receives the car camera's picture over RTSP and hands out H.264 frames with start codes.
+ * The camera (JieLi chip) calls the stream Motion JPEG and wraps it as RTP/JPEG, but each frame
+ * inside is H.264 with 4 byte lengths. Plain Java, so it can be run outside Android.
  */
 final class MjpegRtsp {
 	interface Listener {
-		void onFrame(byte[] jpeg);
+		void onFrame(byte[] h264);
 
 		void onStatus(String text);
-
-		/** The first packets as they arrived, each after its length, for finding faults. */
-		default void onSample(byte[] data) {
-		}
 	}
 
 	/** Lets the caller keep the sockets on the Wi-Fi network that has the camera. */
@@ -42,7 +39,7 @@ final class MjpegRtsp {
 	private final String url;
 	private final Sockets sockets;
 	private final Listener listener;
-	private final Depacketizer jpeg = new Depacketizer();
+	private final Depacketizer depacketizer = new Depacketizer();
 	private volatile boolean closed;
 	private Socket tcp;
 	private DatagramSocket udp;
@@ -53,7 +50,6 @@ final class MjpegRtsp {
 	private String sdp = "";
 	private int packets;
 	private int frames;
-	private ByteArrayOutputStream sample = new ByteArrayOutputStream();
 
 	MjpegRtsp(String url, Sockets sockets, Listener listener) {
 		this.url = url;
@@ -68,7 +64,7 @@ final class MjpegRtsp {
 
 	/** What arrived, for working out why no picture shows. */
 	String report() {
-		return "Paket: " + packets + ", kare: " + frames + "\n" + jpeg.firstPacket + "\n" + sdp;
+		return "Paket: " + packets + ", kare: " + frames + "\n" + depacketizer.firstPacket + "\n" + sdp;
 	}
 
 	/** Blocks until closed; throws if the camera cannot be reached or stops sending. */
@@ -106,8 +102,6 @@ final class MjpegRtsp {
 			if (overTcp) readInterleaved();
 			else readDatagrams();
 		} finally {
-			// A short stream is as useful to look at as a long one
-			if (!closed) emitSample();
 			closeSockets();
 		}
 	}
@@ -153,29 +147,13 @@ final class MjpegRtsp {
 
 	private void accept(byte[] packet, int length) throws IOException {
 		packets++;
-		if (sample != null) {
-			sample.write(length >> 8);
-			sample.write(length);
-			sample.write(packet, 0, length);
-			if (packets == 400) emitSample();
-		}
-		byte[] frame = jpeg.add(packet, length);
+		byte[] frame = depacketizer.add(packet, length);
 		if (frame != null) {
 			frames++;
 			listener.onFrame(frame);
 		} else if ((frames == 0) && (packets >= 600)) {
 			throw new IOException("Paketler geliyor ama resim oluşmuyor");
 		}
-	}
-
-	private void emitSample() throws IOException {
-		if ((sample == null) || (sample.size() == 0)) return;
-		byte[] head = (report() + "\n--PAKETLER--\n").getBytes(StandardCharsets.UTF_8);
-		ByteArrayOutputStream all = new ByteArrayOutputStream(head.length + sample.size());
-		all.write(head);
-		sample.writeTo(all);
-		sample = null;
-		listener.onSample(all.toByteArray());
 	}
 
 	private void send(String method, String target, String headers) throws IOException {
@@ -247,17 +225,11 @@ final class MjpegRtsp {
 		String body = "";
 	}
 
-	/**
-	 * Joins RTP packets into JPEG images. Takes both the standard form (RFC 2435, the image
-	 * headers rebuilt here) and cameras that cut a whole JPEG file into the packets.
-	 */
+	/** Joins RTP packets into frames; a frame with a lost packet is dropped. */
 	static final class Depacketizer {
-		private final ByteArrayOutputStream frame = new ByteArrayOutputStream(1 << 18);
+		private final ByteArrayOutputStream frame = new ByteArrayOutputStream(1 << 17);
 		private boolean collecting;
-		private boolean wholeFiles;
 		private int nextSeq = -1;
-		private int nextOffset;
-		private byte[] tables;
 		String firstPacket = "";
 
 		byte[] add(byte[] p, int length) {
@@ -271,167 +243,56 @@ final class MjpegRtsp {
 				if (pos + 4 > end) return null;
 				pos += 4 + 4 * u16(p, pos + 2);
 			}
-			if (pos >= end) return null;
+			// The 8 byte RTP/JPEG header: only the offset in the frame matters here
+			if (pos + 8 >= end) return null;
 			if (firstPacket.isEmpty()) firstPacket = hex(p, pos, Math.min(end, pos + 32));
-			if ((nextSeq >= 0) && (seq != nextSeq)) collecting = false; // A packet was lost
+			if ((nextSeq >= 0) && (seq != nextSeq)) collecting = false;
 			nextSeq = (seq + 1) & 0xFFFF;
-
-			if (startsImage(p, pos, end)) {
-				wholeFiles = true;
-				begin();
-				frame.write(p, pos, end - pos);
-			} else if (startsImage(p, pos + 8, end)) {
-				wholeFiles = true;
-				begin();
-				frame.write(p, pos + 8, end - pos - 8);
-			} else if (wholeFiles) {
-				if (!collecting) return null;
-				// Later packets may carry the 8 byte header too, with the offset in it
-				int skip = ((end - pos > 8) && (u24(p, pos + 1) == frame.size())) ? 8 : 0;
-				frame.write(p, pos + skip, end - pos - skip);
-			} else if (!standard(p, pos, end)) {
+			int offset = ((p[pos + 1] & 0xFF) << 16) | u16(p, pos + 2);
+			pos += 8;
+			if (offset == 0) {
+				frame.reset();
+				collecting = true;
+			}
+			if (!collecting || (offset != frame.size())) {
+				collecting = false;
 				return null;
 			}
-
-			if (!collecting || !marker) return null;
-			collecting = false;
-			byte[] data = frame.toByteArray();
-			int n = data.length;
-			if ((n >= 2) && ((data[n - 2] & 0xFF) == 0xFF) && ((data[n - 1] & 0xFF) == 0xD9)) {
-				return data;
-			}
-			frame.write(0xFF);
-			frame.write(0xD9);
-			return frame.toByteArray();
-		}
-
-		private void begin() {
-			frame.reset();
-			collecting = true;
-			nextOffset = 0;
-		}
-
-		private boolean standard(byte[] p, int pos, int end) {
-			if (pos + 8 > end) return false;
-			int offset = u24(p, pos + 1);
-			int type = p[pos + 4] & 0xFF;
-			int q = p[pos + 5] & 0xFF;
-			int w = p[pos + 6] & 0xFF;
-			int h = p[pos + 7] & 0xFF;
-			pos += 8;
-			int restart = 0;
-			if ((type >= 64) && (type < 128)) {
-				if (pos + 4 > end) return false;
-				restart = u16(p, pos);
-				pos += 4;
-			}
-			if (offset == 0) {
-				if (q >= 128) {
-					if (pos + 4 > end) return false;
-					int len = u16(p, pos + 2);
-					pos += 4;
-					if (pos + len > end) return false;
-					if (len >= 64) {
-						tables = new byte[len];
-						System.arraycopy(p, pos, tables, 0, len);
-						pos += len;
-					}
-				} else {
-					tables = tables(q);
-				}
-				if (tables == null) return false;
-				begin();
-				byte[] header = header(type & 63, (w == 0 ? 256 : w) * 8, (h == 0 ? 256 : h) * 8,
-						tables, restart);
-				frame.write(header, 0, header.length);
-			}
-			if (!collecting || (offset != nextOffset)) {
-				collecting = false;
-				return false;
-			}
 			frame.write(p, pos, end - pos);
-			nextOffset += end - pos;
-			return true;
+			if (!marker) return null;
+			collecting = false;
+			return toStartCodes(frame.toByteArray());
 		}
 
-		private static boolean startsImage(byte[] p, int pos, int end) {
-			return (pos + 3 <= end) && ((p[pos] & 0xFF) == 0xFF) && ((p[pos + 1] & 0xFF) == 0xD8) &&
-					((p[pos + 2] & 0xFF) == 0xFF);
+		/**
+		 * Puts a start code where each length stands. The length of a picture part does not
+		 * count the same way as that of the settings, so the picture runs to the frame's end.
+		 */
+		static byte[] toStartCodes(byte[] f) {
+			int i = 0;
+			while (i + 5 <= f.length) {
+				int n = (u16(f, i) << 16) | u16(f, i + 2);
+				int type = f[i + 4] & 0x1F;
+				boolean settings = (type == 7) || (type == 8);
+				f[i] = 0;
+				f[i + 1] = 0;
+				f[i + 2] = 0;
+				f[i + 3] = 1;
+				if (!settings) return f;
+				if ((n <= 0) || (n > f.length - i - 4)) return null;
+				i += 4 + n;
+			}
+			return (i == f.length) ? f : null;
 		}
 
 		private static int u16(byte[] p, int i) {
 			return ((p[i] & 0xFF) << 8) | (p[i + 1] & 0xFF);
 		}
 
-		private static int u24(byte[] p, int i) {
-			return ((p[i] & 0xFF) << 16) | u16(p, i + 1);
-		}
-
 		private static String hex(byte[] p, int from, int to) {
 			StringBuilder b = new StringBuilder("İlk paket:");
 			for (int i = from; i < to; i++) b.append(String.format(Locale.ROOT, " %02x", p[i] & 0xFF));
 			return b.toString();
-		}
-
-		/** Standard quantisation tables scaled by Q, as given in RFC 2435 appendix A. */
-		private static byte[] tables(int q) {
-			int[] luma = {16, 11, 12, 14, 12, 10, 16, 14, 13, 14, 18, 17, 16, 19, 24, 40,
-					26, 24, 22, 22, 24, 49, 35, 37, 29, 40, 58, 51, 61, 60, 57, 51,
-					56, 55, 64, 72, 92, 78, 64, 68, 87, 69, 55, 56, 80, 109, 81, 87,
-					95, 98, 103, 104, 103, 62, 77, 113, 121, 112, 100, 120, 92, 101, 103, 99};
-			int[] head = {17, 18, 18, 24, 21, 24, 47, 26, 26, 47, 99, 66, 56, 66};
-			int f = Math.max(1, Math.min(99, q));
-			f = (f < 50) ? 5000 / f : 200 - f * 2;
-			byte[] t = new byte[128];
-			for (int i = 0; i < 64; i++) {
-				int chroma = (i < head.length) ? head[i] : 99;
-				t[i] = (byte) Math.max(1, Math.min(255, (luma[i] * f + 50) / 100));
-				t[64 + i] = (byte) Math.max(1, Math.min(255, (chroma * f + 50) / 100));
-			}
-			return t;
-		}
-
-		/**
-		 * The JPEG headers in front of the scan. No Huffman tables are written: Android's
-		 * decoder uses the standard ones, which are what RTP/JPEG requires.
-		 */
-		private static byte[] header(int type, int width, int height, byte[] tables, int restart) {
-			ByteArrayOutputStream o = new ByteArrayOutputStream(700);
-			o.write(0xFF);
-			o.write(0xD8);
-			int count = Math.min(2, tables.length / 64);
-			for (int i = 0; i < count; i++) {
-				segment(o, 0xDB, 65);
-				o.write(i);
-				o.write(tables, i * 64, 64);
-			}
-			if (restart > 0) {
-				segment(o, 0xDD, 2);
-				word(o, restart);
-			}
-			segment(o, 0xC0, 15);
-			o.write(8);
-			word(o, height);
-			word(o, width);
-			o.write(3);
-			int chroma = (count > 1) ? 1 : 0;
-			int[] components = {1, (type == 0) ? 0x21 : 0x22, 0, 2, 0x11, chroma, 3, 0x11, chroma};
-			for (int c : components) o.write(c);
-			segment(o, 0xDA, 10);
-			int[] scan = {3, 1, 0x00, 2, 0x11, 3, 0x11, 0, 63, 0};
-			for (int c : scan) o.write(c);
-			return o.toByteArray();
-		}
-
-		private static void segment(ByteArrayOutputStream o, int code, int dataLength) {
-			o.write(0xFF);
-			o.write(code);
-			word(o, dataLength + 2);
-		}
-
-		private static void word(ByteArrayOutputStream o, int v) {
-			o.write((v >> 8) & 0xFF);
-			o.write(v & 0xFF);
 		}
 	}
 }
