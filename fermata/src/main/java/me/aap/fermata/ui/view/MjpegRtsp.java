@@ -26,6 +26,10 @@ final class MjpegRtsp {
 		void onFrame(byte[] jpeg);
 
 		void onStatus(String text);
+
+		/** The first packets as they arrived, each after its length, for finding faults. */
+		default void onSample(byte[] data) {
+		}
 	}
 
 	/** Lets the caller keep the sockets on the Wi-Fi network that has the camera. */
@@ -49,6 +53,7 @@ final class MjpegRtsp {
 	private String sdp = "";
 	private int packets;
 	private int frames;
+	private ByteArrayOutputStream sample = new ByteArrayOutputStream();
 
 	MjpegRtsp(String url, Sockets sockets, Listener listener) {
 		this.url = url;
@@ -101,6 +106,8 @@ final class MjpegRtsp {
 			if (overTcp) readInterleaved();
 			else readDatagrams();
 		} finally {
+			// A short stream is as useful to look at as a long one
+			if (!closed) emitSample();
 			closeSockets();
 		}
 	}
@@ -146,6 +153,12 @@ final class MjpegRtsp {
 
 	private void accept(byte[] packet, int length) throws IOException {
 		packets++;
+		if (sample != null) {
+			sample.write(length >> 8);
+			sample.write(length);
+			sample.write(packet, 0, length);
+			if (packets == 400) emitSample();
+		}
 		byte[] frame = jpeg.add(packet, length);
 		if (frame != null) {
 			frames++;
@@ -153,6 +166,16 @@ final class MjpegRtsp {
 		} else if ((frames == 0) && (packets >= 600)) {
 			throw new IOException("Paketler geliyor ama resim oluşmuyor");
 		}
+	}
+
+	private void emitSample() throws IOException {
+		if ((sample == null) || (sample.size() == 0)) return;
+		byte[] head = (report() + "\n--PAKETLER--\n").getBytes(StandardCharsets.UTF_8);
+		ByteArrayOutputStream all = new ByteArrayOutputStream(head.length + sample.size());
+		all.write(head);
+		sample.writeTo(all);
+		sample = null;
+		listener.onSample(all.toByteArray());
 	}
 
 	private void send(String method, String target, String headers) throws IOException {

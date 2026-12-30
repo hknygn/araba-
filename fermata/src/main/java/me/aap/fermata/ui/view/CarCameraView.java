@@ -1,5 +1,7 @@
 package me.aap.fermata.ui.view;
 
+import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -7,6 +9,9 @@ import android.graphics.Color;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
+import android.net.Uri;
+import android.os.Build;
+import android.provider.MediaStore;
 import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.ViewGroup;
@@ -18,6 +23,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import java.io.IOException;
+import java.io.OutputStream;
 import java.net.DatagramSocket;
 import java.net.Socket;
 
@@ -29,6 +35,8 @@ public class CarCameraView extends FrameLayout {
 	private final ImageView picture;
 	private final TextView status;
 	private final LinearLayout bar;
+	private final TextView info;
+	private String saved = "Örnek hazırlanıyor…";
 	private volatile int generation;
 	private MjpegRtsp stream;
 	private Thread thread;
@@ -47,6 +55,12 @@ public class CarCameraView extends FrameLayout {
 		status.setGravity(Gravity.CENTER);
 		status.setPadding(48, 48, 48, 48);
 		addView(status, new LayoutParams(-1, -2, Gravity.CENTER));
+		info = new TextView(ctx);
+		info.setTextColor(Color.YELLOW);
+		info.setTextSize(11);
+		info.setBackgroundColor(0xA0000000);
+		info.setPadding(24, 96, 24, 8);
+		addView(info, new LayoutParams(-1, -2, Gravity.TOP));
 		bar = new LinearLayout(ctx);
 		bar.addView(button("Kapat", v -> {
 			stop();
@@ -139,6 +153,16 @@ public class CarCameraView extends FrameLayout {
 		return new MjpegRtsp.Listener() {
 			private volatile boolean drawing;
 			private int bad;
+			private int shown;
+
+			@Override
+			public void onSample(byte[] data) {
+				String result = save(data);
+				post(() -> {
+					saved = result;
+					info.setText(saved);
+				});
+			}
 
 			@Override
 			public void onFrame(byte[] jpeg) {
@@ -150,11 +174,18 @@ public class CarCameraView extends FrameLayout {
 					return;
 				}
 				drawing = true;
+				String details = (++shown % 10 == 1) ? "Resim " + bitmap.getWidth() + "x" +
+						bitmap.getHeight() + ", " + jpeg.length + " bayt, orta nokta " +
+						Integer.toHexString(bitmap.getPixel(bitmap.getWidth() / 2, bitmap.getHeight() / 2)) :
+						null;
+				MjpegRtsp source = stream;
+				String report = ((details == null) || (source == null)) ? null : source.report();
 				post(() -> {
 					drawing = false;
 					if (current != generation) return;
 					picture.setImageBitmap(bitmap);
 					status.setText("");
+					if (details != null) info.setText(saved + "\n" + details + "\n" + report);
 				});
 			}
 
@@ -169,6 +200,27 @@ public class CarCameraView extends FrameLayout {
 				});
 			}
 		};
+	}
+
+	/** Puts the sample in the Downloads folder, so it can be sent for a look. */
+	private String save(byte[] data) {
+		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return "Örnek kaydedilemedi";
+		String name = "yol-kamera-ornek-" + System.currentTimeMillis() / 1000 + ".bin";
+		ContentValues values = new ContentValues();
+		values.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+		values.put(MediaStore.MediaColumns.MIME_TYPE, "application/octet-stream");
+		ContentResolver resolver = getContext().getContentResolver();
+		try {
+			Uri uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+			if (uri == null) return "Örnek kaydedilemedi";
+			try (OutputStream out = resolver.openOutputStream(uri)) {
+				if (out == null) return "Örnek kaydedilemedi";
+				out.write(data);
+			}
+			return "Kaydedildi: İndirilenler/" + name;
+		} catch (IOException | RuntimeException ex) {
+			return "Örnek kaydedilemedi: " + ex.getMessage();
+		}
 	}
 
 	/** The camera Wi-Fi has no internet, so Android would otherwise use mobile data. */
